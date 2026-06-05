@@ -1,0 +1,3 @@
+/Users/gauravsingh/Dev/GENAI/build/CMakeFiles/GENAI.dir
+/Users/gauravsingh/Dev/GENAI/build/CMakeFiles/edit_cache.dir
+/Users/gauravsingh/Dev/GENAI/build/CMakeFiles/rebuild_cache.dir
