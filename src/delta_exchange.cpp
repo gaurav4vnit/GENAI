@@ -202,3 +202,83 @@ DeltaOrderResult DeltaExchangeClient::placeMarketOrder(const std::string& symbol
     }
     return result;
 }
+
+DeltaBracketOrderResult DeltaExchangeClient::placeBracketOrder(const std::string& symbol, const std::string& side, int size,
+                                                                 double sl_pct, double tp_pct, const std::string& trigger_method) const {
+    auto product_id_opt = getProductId(symbol);
+    if (!product_id_opt.has_value()) {
+        DeltaBracketOrderResult result;
+        result.error_message = "failed to resolve product_id for symbol";
+        return result;
+    }
+    int product_id = *product_id_opt;
+
+    auto ticker_opt = getTicker(symbol);
+    if (!ticker_opt.has_value()) {
+        DeltaBracketOrderResult result;
+        result.error_message = "failed to fetch ticker for entry price";
+        return result;
+    }
+    double entry_price = *ticker_opt;
+
+    double sl_price = 0.0;
+    double tp_price = 0.0;
+    if (side == "buy") {
+        sl_price = entry_price * (1.0 - sl_pct / 100.0);
+        tp_price = entry_price * (1.0 + tp_pct / 100.0);
+    } else {
+        sl_price = entry_price * (1.0 + sl_pct / 100.0);
+        tp_price = entry_price * (1.0 - tp_pct / 100.0);
+    }
+
+    std::ostringstream body_stream;
+    body_stream << "{"
+                << "\"product_id\":" << product_id << ","
+                << "\"side\":\"" << side << "\","
+                << "\"size\":" << size << ","
+                << "\"order_type\":\"market_order\","
+                << "\"time_in_force\":\"gtc\","
+                << "\"bracket_stop_trigger_method\":\"" << trigger_method << "\","
+                << "\"stop_loss_order\":{"
+                << "\"order_type\":\"market_order\","
+                << "\"stop_price\":\"" << std::fixed << std::setprecision(8) << sl_price << "\""
+                << "},"
+                << "\"take_profit_order\":{"
+                << "\"order_type\":\"market_order\","
+                << "\"stop_price\":\"" << std::fixed << std::setprecision(8) << tp_price << "\""
+                << "}"
+                << "}";
+
+    std::string body = body_stream.str();
+    std::string path = "/v2/orders/bracket";
+    std::vector<std::string> headers = buildHeaders("POST", path, "", body);
+    std::string url = makeUrl(path, "");
+    std::string payload = client_.post(url, headers, body);
+
+    auto json = json::JsonValue::parse(payload);
+    DeltaBracketOrderResult result;
+    result.success = json.get_bool("success").value_or(false);
+    if (!result.success) {
+        if (json["error"].is_object()) {
+            result.error_message = json["error"].get_string("code").value_or("unknown_error");
+        } else {
+            result.error_message = "bracket order failed";
+        }
+        return result;
+    }
+
+    auto response = json["result"];
+    if (response.is_object()) {
+        result.order_id = response.get_string("id").value_or("");
+        result.state = response.get_string("state").value_or("");
+        auto sl_order = response["stop_loss_order"];
+        auto tp_order = response["take_profit_order"];
+        if (sl_order.is_object()) {
+            result.stop_loss_order_id = sl_order.get_string("id").value_or("");
+        }
+        if (tp_order.is_object()) {
+            result.take_profit_order_id = tp_order.get_string("id").value_or("");
+        }
+    }
+    return result;
+}

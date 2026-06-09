@@ -107,9 +107,15 @@ void runBacktest(const ProgramOptions& options) {
     std::unique_ptr<Strategy> strategy;
     
     if (options.use_leverage) {
-        if (options.strategy == "sma") {
+        if (options.strategy == "sma" || options.strategy == "lbs") {
             strategy = std::make_unique<LeveragedSMAStrategy>(options.trade_usd, options.leverage, 
                                                               options.short_window, options.long_window);
+        } else if (options.strategy == "meanrev") {
+            strategy = std::make_unique<MeanReversionStrategy>(options.trade_usd, options.leverage,
+                                                               5, 0.5, 0.25, 0.25);
+        } else if (options.strategy == "scalping") {
+            strategy = std::make_unique<ScalpingStrategy>(options.trade_usd, options.leverage,
+                                                          3, 8, 0.12, 0.05, 2);
         } else {
             strategy = std::make_unique<LeveragedBreakoutStrategy>(options.trade_usd, options.leverage);
         }
@@ -142,10 +148,19 @@ void runLive(const ProgramOptions& options) {
     std::cout << "Connecting to Delta Exchange at " << options.base_url << "...\n";
 
     std::unique_ptr<Strategy> strategy;
-    if (options.strategy == "sma") {
+    if (options.strategy == "sma" && !options.use_leverage) {
         strategy = std::make_unique<SmaCrossoverStrategy>(options.short_window, options.long_window, options.trade_size);
+    } else if (options.strategy == "lbs" || (options.strategy == "sma" && options.use_leverage)) {
+        strategy = std::make_unique<LeveragedSMAStrategy>(options.trade_usd, options.leverage,
+                                                         options.short_window, options.long_window);
+    } else if (options.strategy == "meanrev") {
+        strategy = std::make_unique<MeanReversionStrategy>(options.trade_usd, options.leverage,
+                                                           5, 0.5, 0.25, 0.25);
+    } else if (options.strategy == "scalping") {
+        strategy = std::make_unique<ScalpingStrategy>(options.trade_usd, options.leverage,
+                                                      0.65, 0.12, 0.05, 15, 1);
     } else {
-        strategy = std::make_unique<OneHourBreakoutStrategy>(60, 0.5, 0.5, options.trade_size);
+        strategy = std::make_unique<LeveragedBreakoutStrategy>(options.trade_usd, options.leverage);
     }
 
     //std::chrono::seconds poll_interval(options.interval_seconds);
@@ -154,7 +169,7 @@ void runLive(const ProgramOptions& options) {
         auto end = std::chrono::duration_cast<std::chrono::seconds>(now.time_since_epoch()).count();
         auto start = end - static_cast<std::int64_t>(3600);  // Last hour
 
-        std::vector<double> closes = client.getHistoryCloses(options.symbol, "1m", start, end);
+        std::vector<double> closes = client.getHistoryCloses(options.symbol, "15m", start, end);
         if (closes.empty()) {
             std::cerr << "ERROR: Failed to fetch candle history for " << options.symbol << ".\n";
             std::cerr << "Check your API credentials, symbol name, and internet connection.\n";
@@ -179,11 +194,15 @@ void runLive(const ProgramOptions& options) {
             } else {
                 std::string side = signal.type == TradeSignalType::Buy ? "buy" : "sell";
                 std::cout << "Signal: " << side << " quantity=" << signal.quantity << "\n";
-                DeltaOrderResult order = client.placeMarketOrder(options.symbol, side, signal.quantity);
-                if (!order.success) {
-                    std::cerr << "Order error: " << order.error_message << "\n";
+                std::cout << "Placing bracket order with SL=0.25% and TP=0.25% ...\n";
+                DeltaBracketOrderResult bracket = client.placeBracketOrder(options.symbol, side, signal.quantity, 0.25, 0.25);
+                if (!bracket.success) {
+                    std::cerr << "Bracket order error: " << bracket.error_message << "\n";
                 } else {
-                    std::cout << "Order submitted: id=" << order.order_id << " state=" << order.state << "\n";
+                    std::cout << "Bracket order submitted: entry_id=" << bracket.order_id
+                              << " state=" << bracket.state
+                              << " sl_id=" << bracket.stop_loss_order_id
+                              << " tp_id=" << bracket.take_profit_order_id << "\n";
                 }
             }
 
@@ -239,7 +258,7 @@ ProgramOptions parseArgs(int argc, char* argv[]) {
             std::cout << "Usage:\n";
             std::cout << "  --mode [backtest|live]           Select backtest or live trading mode\n";
             std::cout << "  --symbol SYMBOL                  Trading symbol, e.g. BTCUSD\n";
-            std::cout << "  --strategy [sma|breakout]        Choose strategy: SMA crossover or 1h breakout\n";
+            std::cout << "  --strategy [sma|breakout|lbs|meanrev]        Choose strategy: SMA crossover, 1h breakout, leveraged SMA, or mean reversion\n";
             std::cout << "  --leverage N                     Enable leveraged trading (e.g. 200 for 200x)\n";
             std::cout << "  --trade-usd AMOUNT               Trade size in USD (default 10)\n";
             std::cout << "  --api-key KEY                    Delta Exchange API key (live only)\n";

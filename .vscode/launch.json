@@ -1,0 +1,86 @@
+{
+    "version": "0.2.0",
+    "configurations": [
+        {
+            "name": "Launch Live BTCUSD (LBS)",
+            "type": "lldb-dap",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/GENAI",
+            "args": [
+                "--mode", "live",
+                "--symbol", "BTCUSD",
+                "--strategy", "meanrev",
+                "--leverage", "200",
+                "--trade-usd", "10",
+                "--short", "10",
+                "--long", "30",
+                "--quantity", "1",
+                "--api-key", "GWL51PtL0dFljhmbyT5p1mwlXAqFJ6",
+                "--api-secret", "HQP28X8a40COesOt87pXOjqPTEpGbOegh9jmN7UBjq0Wgnmsd64W6T9808oG",
+                "--base-url", "https://cdn-ind.testnet.deltaex.org"
+            ],
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "CMake: build",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Launch Live BTCUSD (Scalping)",
+            "type": "lldb-dap",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/GENAI",
+            "args": [
+                "--mode", "live",
+                "--symbol", "BTCUSD",
+                "--strategy", "scalping",
+                "--leverage", "200",
+                "--trade-usd", "10",
+                "--api-key", "GWL51PtL0dFljhmbyT5p1mwlXAqFJ6",
+                "--api-secret", "HQP28X8a40COesOt87pXOjqPTEpGbOegh9jmN7UBjq0Wgnmsd64W6T9808oG",
+                "--base-url", "https://cdn-ind.testnet.deltaex.org"
+            ],
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "CMake: build",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Attach to Running GENAI",
+            "type": "lldb-dap",
+            "request": "attach",
+            "program": "${workspaceFolder}/build/GENAI",
+            "pid": "${command:pickMyProcess}",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Backtest: BTCUSD Breakout",
+            "type": "lldb-dap",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/GENAI",
+            "args": [
+                "--mode", "backtest",
+                "--symbol", "BTCUSD",
+                "--strategy", "breakout",
+                "--days", "200"
+            ],
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "CMake: build",
+            "console": "integratedTerminal"
+        },
+        {
+            "name": "Backtest: SMA Crossover",
+            "type": "lldb-dap",
+            "request": "launch",
+            "program": "${workspaceFolder}/build/GENAI",
+            "args": [
+                "--mode", "backtest",
+                "--symbol", "BTCUSD",
+                "--strategy", "sma",
+                "--short", "10",
+                "--long", "30",
+                "--quantity", "1"
+            ],
+            "cwd": "${workspaceFolder}",
+            "preLaunchTask": "CMake: build",
+            "console": "integratedTerminal"
+        }
+    ]
+}
