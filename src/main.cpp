@@ -2,6 +2,7 @@
 #include "delta_exchange.h"
 #include "strategy.h"
 #include <chrono>
+#include <ctime>
 #include <fstream>
 #include <iostream>
 #include <memory>
@@ -10,6 +11,34 @@
 #include <string>
 #include <thread>
 #include <vector>
+
+// Funding times: 00:00, 08:00, 16:00 UTC (every 8 hours)
+std::time_t getNextFundingTime(std::time_t now) {
+    std::tm* utc_tm = std::gmtime(&now);
+    int hour = utc_tm->tm_hour;
+    int day = utc_tm->tm_mday;
+    int month = utc_tm->tm_mon + 1;
+    int year = utc_tm->tm_year + 1900;
+
+    int next_funding_hour;
+    if (hour < 8) {
+        next_funding_hour = 8;
+    } else if (hour < 16) {
+        next_funding_hour = 16;
+    } else {
+        next_funding_hour = 0;  // Next day
+    }
+
+    utc_tm->tm_hour = next_funding_hour;
+    utc_tm->tm_min = 0;
+    utc_tm->tm_sec = 0;
+
+    if (hour >= 16) {
+        utc_tm->tm_mday = day + 1;
+    }
+
+    return std::mktime(utc_tm);
+}
 
 struct ProgramOptions {
     std::string mode = "backtest";
