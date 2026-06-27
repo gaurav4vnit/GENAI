@@ -1,4 +1,4 @@
-# GENAI – C++ Delta Exchange Algo Trading Bot
+# C++ Delta Exchange Algo Trading Bot
 
 A high-performance C++20 trading bot for the Delta Exchange with backtesting and live trading capabilities.
 
